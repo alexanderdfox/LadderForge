@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <!-- Straight 2D line -->
+  <line id="straight_line" x1="50" y1="80" x2="350" y2="80" stroke="#000" stroke-width="2" fill="none"/>
+
+  <!-- Open polyline -->
+  <polyline id="zigzag_polyline" points="50,160 180,160 220,240 350,240" stroke="#000" stroke-width="2" fill="none"/>
+
+  <!-- Closed triangle polygon -->
+  <polygon id="triangle_poly" points="450,60 650,60 550,230" stroke="#000" stroke-width="2" fill="none"/>
+
+  <!-- Semicircular SVG arc path (including compact arc flags) -->
+  <path id="circular_arc" d="M 80 420 A 110 110 0 01300 420" stroke="#000" stroke-width="2" fill="none"/>
+
+  <!-- Bezier curve arc -->
+  <path id="bezier_arc" d="M 420 350 C 470 250, 620 450, 680 350" stroke="#000" stroke-width="2" fill="none"/>
+
+  <!-- Circle and rounded rectangle inside a translated group -->
+  <g transform="translate(40, 40)">
+    <circle id="circle_loop" cx="500" cy="460" r="70" stroke="#000" stroke-width="2" fill="none"/>
+    <rect id="rounded_rect" x="620" y="400" width="120" height="120" rx="20" ry="20" stroke="#000" stroke-width="2" fill="none"/>
+  </g>
+</svg>
