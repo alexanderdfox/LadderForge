@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LadderForge 3D — 2D / SVG to 3D Ladder &amp; STL Studio</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="7" y1="3" x2="7" y2="25" />
+            <line x1="21" y1="3" x2="21" y2="25" />
+            <line x1="7" y1="7" x2="21" y2="7" />
+            <line x1="7" y1="14" x2="21" y2="14" />
+            <line x1="7" y1="21" x2="21" y2="21" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">LadderForge <span class="badge-3d">3D</span></div>
+          <div class="brand-sub">2D &amp; SVG Parametric Ladder Builder</div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <label class="preset-label" for="presetSelect">Preset</label>
+        <select id="presetSelect" class="select-input">
+          <option value="sample_svg">Sample Shapes (Lines, Arcs, Polygons)</option>
+          <option value="floorplan">Architectural Floorplan Frame</option>
+          <option value="spiral_arcs">Curved Arcs &amp; Ring</option>
+          <option value="truss_poly">Polygonal Truss Loop</option>
+          <option value="empty">Blank Canvas</option>
+        </select>
+
+        <div class="view-tabs" role="tablist" aria-label="Viewport Layout">
+          <button type="button" class="view-tab active" data-view="split">Split 2D + 3D</button>
+          <button type="button" class="view-tab" data-view="2d">2D Sketch</button>
+          <button type="button" class="view-tab" data-view="3d">3D Preview</button>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="engineStatus" class="status-pill checking" title="Blender Backend Status">
+          <span class="status-dot"></span>
+          <span id="engineStatusText">Checking Blender...</span>
+        </div>
+
+        <input type="file" id="svgFileInput" accept=".svg,image/svg+xml" hidden />
+        <button type="button" id="uploadSvgBtn" class="btn btn-secondary">
+          Upload SVG
+        </button>
+        <button type="button" id="exportBlendBtn" class="btn btn-secondary" title="Export Blender .blend file">
+          .BLEND
+        </button>
+        <button type="button" id="exportStlBtn" class="btn btn-primary">
+          Export STL
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column CAD Workspace -->
+    <main class="workspace">
+      <!-- Left Sidebar: 2D Sketch Tools & Shapes -->
+      <aside class="panel panel-left">
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>2D Sketch Tools</h2>
+            <button type="button" id="clearCanvasBtn" class="btn-link danger">Clear</button>
+          </div>
+
+          <div class="tool-grid" role="toolbar" aria-label="2D Drawing Tools">
+            <button type="button" class="tool-btn active" data-tool="select" title="Select &amp; Pan (V)">
+              <span class="tool-icon">⌖</span><span>Select</span>
+            </button>
+            <button type="button" class="tool-btn" data-tool="line" title="2-Point Line (L)">
+              <span class="tool-icon">╱</span><span>Line</span>
+            </button>
+            <button type="button" class="tool-btn" data-tool="polyline" title="Open Polyline — Double-click or Enter to finish (P)">
+              <span class="tool-icon">∿</span><span>Polyline</span>
+            </button>
+            <button type="button" class="tool-btn" data-tool="arc" title="3-Point Arc: Start, End, Bulge (A)">
+              <span class="tool-icon">⌒</span><span>Arc</span>
+            </button>
+            <button type="button" class="tool-btn" data-tool="rect" title="Rectangle Polygon (R)">
+              <span class="tool-icon">▭</span><span>Rect</span>
+            </button>
+            <button type="button" class="tool-btn" data-tool="polygon" title="Regular N-Gon Polygon (G)">
+              <span class="tool-icon">⬡</span><span>Polygon</span>
+            </button>
+            <button type="button" class="tool-btn" data-tool="circle" title="Circle Loop (C)">
+              <span class="tool-icon">◯</span><span>Circle</span>
+            </button>
+            <button type="button" class="tool-btn" data-tool="delete" title="Click shape to delete (X)">
+              <span class="tool-icon">✕</span><span>Erase</span>
+            </button>
+          </div>
+
+          <div class="tool-hint" id="toolHint">
+            Drag to pan, scroll to zoom. Click a shape to highlight.
+          </div>
+
+          <div class="mini-row">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="gridSnapToggle" checked />
+              <span>Grid Snap</span>
+            </label>
+            <label class="inline-field">
+              <span>Step</span>
+              <input type="number" id="gridSnapSize" value="0.25" min="0.05" max="2.0" step="0.05" />
+            </label>
+            <label class="inline-field">
+              <span>Sides</span>
+              <input type="number" id="polygonSides" value="6" min="3" max="24" step="1" />
+            </label>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>SVG Import</h2>
+            <label class="checkbox-inline small" title="Automatically generate &amp; download STL immediately when an SVG file is loaded">
+              <input type="checkbox" id="autoExportOnSvg" />
+              <span>Auto STL</span>
+            </label>
+          </div>
+          <div id="svgDropZone" class="drop-zone" tabindex="0">
+            <div class="drop-title">Drop .SVG file here</div>
+            <div class="drop-sub">Supports &lt;line&gt;, &lt;polyline&gt;, &lt;polygon&gt;, &lt;rect&gt;, &lt;circle&gt;, &lt;path&gt; arcs &amp; curves</div>
+          </div>
+        </section>
+
+        <section class="panel-section shapes-section">
+          <div class="section-header">
+            <h2>Shapes (<span id="shapeCountBadge">0</span>)</h2>
+            <button type="button" id="downloadSvgBtn" class="btn-link">Save .SVG</button>
+          </div>
+          <ul id="shapeList" class="shape-list"></ul>
+        </section>
+      </aside>
+
+      <!-- Center Viewports -->
+      <section class="viewport-area" id="viewportArea" data-mode="split">
+        <!-- 2D Blueprint Pane -->
+        <div class="viewport-pane pane-2d" id="pane2d">
+          <div class="pane-header">
+            <span class="pane-title">2D Blueprint &amp; Rung Layout</span>
+            <div class="pane-controls">
+              <span class="coord-readout" id="coordReadout">X: 0.00  Y: 0.00 m</span>
+              <button type="button" id="fit2dBtn" class="btn-chip">Fit 2D</button>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="canvas2d"></canvas>
+          </div>
+        </div>
+
+        <!-- 3D WebGL2 Pane -->
+        <div class="viewport-pane pane-3d" id="pane3d">
+          <div class="pane-header">
+            <span class="pane-title">3D Interactive Preview</span>
+            <div class="pane-controls">
+              <label class="checkbox-inline small">
+                <input type="checkbox" id="wireframeToggle" />
+                <span>Wireframe</span>
+              </label>
+              <button type="button" id="reset3dBtn" class="btn-chip">Reset Camera</button>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="canvas3d"></canvas>
+            <div class="viewport-overlay-hint">Left-drag: Orbit · Right/Shift-drag: Pan · Scroll: Zoom</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Parametric Controls -->
+      <aside class="panel panel-right">
+        <div class="inspector-scroll">
+          <!-- Layout -->
+          <section class="inspector-group">
+            <h3>Layout &amp; Orientation</h3>
+            <div class="field">
+              <div class="field-top">
+                <label for="ladder_width">Ladder Width</label>
+                <span class="val-readout" id="val_ladder_width">0.45 m</span>
+              </div>
+              <input type="range" id="ladder_width" min="0.08" max="2.5" step="0.01" value="0.45" />
+            </div>
+
+            <div class="field-row">
+              <label for="offset_mode">Offset Mode</label>
+              <select id="offset_mode" class="select-input">
+                <option value="IN_PLANE" selected>In-Plane (Flat / Track)</option>
+                <option value="NORMAL">Plane Normal (Standing Wall)</option>
+              </select>
+            </div>
+
+            <div class="field-row">
+              <label for="plane_mode">2D Plane</label>
+              <select id="plane_mode" class="select-input">
+                <option value="AUTO" selected>Auto Detect</option>
+                <option value="XY">XY (Z Up)</option>
+                <option value="XZ">XZ (Y Up)</option>
+                <option value="YZ">YZ (X Up)</option>
+              </select>
+            </div>
+          </section>
+
+          <!-- Rails -->
+          <section class="inspector-group">
+            <h3>Rails (Stringers)</h3>
+            <div class="field-row">
+              <label for="rail_profile">Profile</label>
+              <select id="rail_profile" class="select-input">
+                <option value="ROUND" selected>Round Tube</option>
+                <option value="RECTANGLE">Rectangular Bar</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="rail_radius">Radius / Half-Width</label>
+                <span class="val-readout" id="val_rail_radius">0.025 m</span>
+              </div>
+              <input type="range" id="rail_radius" min="0.005" max="0.2" step="0.002" value="0.025" />
+            </div>
+
+            <div class="field" id="row_rail_depth">
+              <div class="field-top">
+                <label for="rail_depth">Half-Depth (Height)</label>
+                <span class="val-readout" id="val_rail_depth">0.035 m</span>
+              </div>
+              <input type="range" id="rail_depth" min="0.005" max="0.25" step="0.002" value="0.035" />
+            </div>
+
+            <div class="field" id="row_rail_segments">
+              <div class="field-top">
+                <label for="rail_segments">Tube Segments</label>
+                <span class="val-readout" id="val_rail_segments">12</span>
+              </div>
+              <input type="range" id="rail_segments" min="4" max="32" step="1" value="12" />
+            </div>
+          </section>
+
+          <!-- Rungs -->
+          <section class="inspector-group">
+            <h3>Rungs</h3>
+            <div class="field">
+              <div class="field-top">
+                <label for="rung_spacing">Rung Spacing</label>
+                <span class="val-readout" id="val_rung_spacing">0.30 m</span>
+              </div>
+              <input type="range" id="rung_spacing" min="0.08" max="1.5" step="0.01" value="0.30" />
+            </div>
+
+            <div class="field-row">
+              <label for="rung_profile">Profile</label>
+              <select id="rung_profile" class="select-input">
+                <option value="ROUND" selected>Round</option>
+                <option value="RECTANGLE">Rectangular</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="rung_radius">Radius / Half-Width</label>
+                <span class="val-readout" id="val_rung_radius">0.015 m</span>
+              </div>
+              <input type="range" id="rung_radius" min="0.004" max="0.15" step="0.001" value="0.015" />
+            </div>
+
+            <div class="field" id="row_rung_depth">
+              <div class="field-top">
+                <label for="rung_depth">Half-Depth</label>
+                <span class="val-readout" id="val_rung_depth">0.015 m</span>
+              </div>
+              <input type="range" id="rung_depth" min="0.004" max="0.15" step="0.001" value="0.015" />
+            </div>
+
+            <div class="field" id="row_rung_segments">
+              <div class="field-top">
+                <label for="rung_segments">Rung Segments</label>
+                <span class="val-readout" id="val_rung_segments">10</span>
+              </div>
+              <input type="range" id="rung_segments" min="4" max="32" step="1" value="10" />
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="end_margin">End Margin</label>
+                <span class="val-readout" id="val_end_margin">0.15 m</span>
+              </div>
+              <input type="range" id="end_margin" min="0.0" max="0.8" step="0.01" value="0.15" />
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="rung_extension">Rung Extension</label>
+                <span class="val-readout" id="val_rung_extension">0.00 m</span>
+              </div>
+              <input type="range" id="rung_extension" min="-0.05" max="0.2" step="0.005" value="0.0" />
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="corner_rungs" />
+              <span>Add Diagonal Corner Rungs</span>
+            </label>
+          </section>
+
+          <!-- SVG & Export -->
+          <section class="inspector-group">
+            <h3>Curves, SVG &amp; STL Export</h3>
+            <div class="field">
+              <div class="field-top">
+                <label for="curve_resolution">Arc / Curve Resolution</label>
+                <span class="val-readout" id="val_curve_resolution">16</span>
+              </div>
+              <input type="range" id="curve_resolution" min="4" max="48" step="1" value="16" />
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="miter_limit">Miter Limit</label>
+                <span class="val-readout" id="val_miter_limit">2.5</span>
+              </div>
+              <input type="range" id="miter_limit" min="1.0" max="6.0" step="0.1" value="2.5" />
+            </div>
+
+            <div class="field-row">
+              <label for="svg_scale_mode">SVG Scaling</label>
+              <select id="svg_scale_mode" class="select-input">
+                <option value="AUTO_FIT" selected>Auto Fit Size</option>
+                <option value="FIXED">Fixed Scale</option>
+              </select>
+            </div>
+
+            <div class="field" id="row_svg_fit_size">
+              <div class="field-top">
+                <label for="svg_fit_size">SVG Target Span</label>
+                <span class="val-readout" id="val_svg_fit_size">8.0 m</span>
+              </div>
+              <input type="range" id="svg_fit_size" min="0.5" max="25.0" step="0.5" value="8.0" />
+            </div>
+
+            <div class="field" id="row_svg_scale">
+              <div class="field-top">
+                <label for="svg_scale">Meters / SVG Unit</label>
+                <span class="val-readout" id="val_svg_scale">0.010</span>
+              </div>
+              <input type="range" id="svg_scale" min="0.001" max="0.2" step="0.001" value="0.01" />
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="svg_center" checked />
+              <span>Center SVG at Origin</span>
+            </label>
+
+            <div class="field-row">
+              <label for="stl_export_mode">STL Output</label>
+              <select id="stl_export_mode" class="select-input">
+                <option value="COMBINED" selected>Single Combined STL</option>
+                <option value="PER_OBJECT">One STL Per Shape (.zip)</option>
+              </select>
+            </div>
+
+            <div class="field-row">
+              <label for="stl_scale">STL Units</label>
+              <select id="stl_scale" class="select-input">
+                <option value="1">Meters (1×)</option>
+                <option value="1000" selected>Millimeters (1000× for 3D Print)</option>
+                <option value="100">Centimeters (100×)</option>
+              </select>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="stl_ascii" />
+              <span>ASCII STL Format</span>
+            </label>
+          </section>
+        </div>
+
+        <!-- Telemetry Footer -->
+        <footer class="telemetry">
+          <div class="telemetry-grid">
+            <div class="stat-box">
+              <span class="stat-label">Shapes</span>
+              <span class="stat-value" id="statShapes">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Rungs</span>
+              <span class="stat-value" id="statRungs">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Triangles</span>
+              <span class="stat-value" id="statTris">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Bounds (m)</span>
+              <span class="stat-value" id="statBounds">0×0×0</span>
+            </div>
+          </div>
+          <div class="export-status" id="exportLog">Ready. Draw 2D shapes or drop an SVG to export STL.</div>
+        </footer>
+      </aside>
+    </main>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
